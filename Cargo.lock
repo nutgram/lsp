@@ -641,7 +641,7 @@ dependencies = [
 
 [[package]]
 name = "nutgram-lsp"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "mago-allocator",
  "mago-database",

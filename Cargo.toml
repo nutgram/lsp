@@ -1,6 +1,6 @@
 [package]
 name = "nutgram-lsp"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 description = "Language Server for the Nutgram Telegram bot framework (PHP)"
 license = "MIT"

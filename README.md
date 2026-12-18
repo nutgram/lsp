@@ -63,8 +63,8 @@ The binary speaks LSP over stdio: `nutgram-lsp` (`--stdio` is accepted and ignor
 
 ```bash
 cd clients/vscode
-npm install && npm run compile && npm run package   # nutgram-lsp-0.2.0.vsix
-code --install-extension nutgram-lsp-0.2.0.vsix
+npm install && npm run compile && npm run package   # nutgram-lsp-0.2.1.vsix
+code --install-extension nutgram-lsp-0.2.1.vsix
 ```
 
 The extension uses `nutgramLsp.serverPath`, then the binary bundled in `server/<os>-<arch>/`,
@@ -76,7 +76,7 @@ then `nutgram-lsp` from `PATH`.
 
 ```bash
 cd clients/jetbrains
-./gradlew buildPlugin -PlocalIde=/opt/PhpStorm   # build/distributions/nutgram-lsp-jetbrains-0.2.0.zip
+./gradlew buildPlugin -PlocalIde=/opt/PhpStorm   # build/distributions/nutgram-lsp-jetbrains-0.2.1.zip
 ```
 
 Install it with *Settings → Plugins → ⚙ → Install Plugin from Disk*. The server path can be set in
