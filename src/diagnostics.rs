@@ -8,6 +8,7 @@ use mago_syntax::walker::Walker;
 use tower_lsp_server::ls_types::{Diagnostic, DiagnosticSeverity, NumberOrString};
 
 use crate::features::Analysis;
+use crate::laravel;
 use crate::nutgram;
 use crate::php;
 use crate::types::chain_from_expr;
@@ -137,9 +138,7 @@ pub fn diagnostics(a: &Analysis) -> Vec<Diagnostic> {
         }
     }
     let mut out = Vec::new();
-    if runs.is_empty() {
-        return out;
-    }
+    outside_routes_file(a, &calls, &mut out);
     for c in &calls {
         if !c.is_bot || !nutgram::is_handler_registration(&c.method) {
             continue;
@@ -170,6 +169,39 @@ pub fn diagnostics(a: &Analysis) -> Vec<Diagnostic> {
     out
 }
 
+/// With nutgram/laravel and `'routes' => true`, handlers belong in
+/// routes/telegram.php. Files outside the project, vendor/ and tests/ are
+/// not checked.
+fn outside_routes_file(a: &Analysis, calls: &[Call], out: &mut Vec<Diagnostic>) {
+    if !a.laravel.routes_active() {
+        return;
+    }
+    let (Some(root), Some(path)) = (a.root, a.path) else { return };
+    if laravel::is_routes_file(Some(root), path) {
+        return;
+    }
+    let Ok(rel) = path.strip_prefix(root) else { return };
+    if matches!(rel.components().next().and_then(|c| c.as_os_str().to_str()), Some("vendor" | "tests")) {
+        return;
+    }
+    for c in calls {
+        if !c.is_bot || !nutgram::is_handler_registration(&c.method) {
+            continue;
+        }
+        out.push(Diagnostic {
+            range: a.line_index.range(a.text, c.name.0, c.name.1),
+            severity: Some(DiagnosticSeverity::ERROR),
+            code: Some(NumberOrString::String("handler-outside-routes".to_string())),
+            source: Some(SOURCE.to_string()),
+            message: format!(
+                "Handler `{}` must be declared in routes/telegram.php: `'routes' => true` in config/nutgram.php loads handlers only from that file.",
+                c.method
+            ),
+            ..Default::default()
+        });
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -180,17 +212,23 @@ mod tests {
     use tower_lsp_server::ls_types::Uri;
 
     fn run(src: &str) -> Vec<Diagnostic> {
+        run_at(src, None, false)
+    }
+
+    fn run_at(src: &str, rel: Option<&str>, routes: bool) -> Vec<Diagnostic> {
+        let root = std::path::PathBuf::from("/project");
+        let path = rel.map(|r| root.join(r));
         let arena = LocalArena::new();
         let parsed = php::parse(&arena, src);
         let ws = Workspace::default();
-        let laravel = LaravelInfo { installed: true, ..Default::default() };
+        let laravel = LaravelInfo { installed: true, routes, ..Default::default() };
         let uri: Uri = "file:///bot.php".parse().unwrap();
         let li = LineIndex::new(src);
         let a = Analysis {
             ws: &ws,
             laravel: &laravel,
-            root: None,
-            path: None,
+            root: Some(&root),
+            path: path.as_deref(),
             uri: &uri,
             text: src,
             parsed: &parsed,
@@ -227,5 +265,16 @@ $other->onCommand('x', fn () => 1);
     fn no_false_positive() {
         let d = run("<?php\n$bot = new SergiX44\\Nutgram\\Nutgram('x');\n$bot->onText('a', function () use ($bot) { $bot->run(); });\n$bot->onText('b', fn() => 1);\n$bot->run();\n");
         assert!(d.is_empty());
+    }
+
+    #[test]
+    fn handlers_outside_routes_file() {
+        let src = "<?php\n$bot->onCommand('start', fn() => 1);\n$bot->middleware(Auth::class);\n$bot->sendMessage('x');\n";
+        let d = run_at(src, Some("app/Providers/BotServiceProvider.php"), true);
+        assert_eq!(d.len(), 2);
+        assert!(d.iter().all(|d| d.code == Some(NumberOrString::String("handler-outside-routes".into()))));
+        assert!(run_at(src, Some("routes/telegram.php"), true).is_empty());
+        assert!(run_at(src, Some("tests/Feature/BotTest.php"), true).is_empty());
+        assert!(run_at(src, Some("app/Providers/BotServiceProvider.php"), false).is_empty());
     }
 }

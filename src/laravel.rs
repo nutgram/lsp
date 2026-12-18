@@ -24,6 +24,9 @@ pub struct LaravelInfo {
     pub installed: bool,
     /// `'mixins' => true` in config/nutgram.php
     pub mixins: bool,
+    /// `'routes' => true` in config/nutgram.php (the package default): handlers
+    /// are loaded from routes/telegram.php.
+    pub routes: bool,
     /// Keys supported by the `config` entry of config/nutgram.php.
     pub config_keys: Vec<ConfigKey>,
 }
@@ -31,12 +34,17 @@ pub struct LaravelInfo {
 impl LaravelInfo {
     pub fn detect(root: &Path) -> LaravelInfo {
         let installed = is_installed(root);
-        let mixins = installed
-            && std::fs::read_to_string(root.join("config").join("nutgram.php"))
-                .map(|s| mixins_enabled(&s))
-                .unwrap_or(false);
+        let config = std::fs::read_to_string(root.join("config").join("nutgram.php")).ok();
+        let mixins = installed && config.as_deref().and_then(|c| config_bool(c, "mixins")).unwrap_or(false);
+        // Without a published config file the package default (true) applies.
+        let routes = installed && config.as_deref().and_then(|c| config_bool(c, "routes")).unwrap_or(true);
         let config_keys = load_config_keys(root);
-        LaravelInfo { installed, mixins, config_keys }
+        LaravelInfo { installed, mixins, routes, config_keys }
+    }
+
+    /// Handlers must live in routes/telegram.php.
+    pub fn routes_active(&self) -> bool {
+        self.installed && self.routes
     }
 
     pub fn mixins_active(&self) -> bool {
@@ -63,19 +71,34 @@ pub fn is_installed(root: &Path) -> bool {
 }
 
 /// `'mixins' => true` (or `env('...', true)`) in the config file.
+#[cfg(test)]
 pub fn mixins_enabled(config: &str) -> bool {
-    let re = Regex::new(r#"(?m)^[^/#\n]*['"]mixins['"]\s*=>\s*([^\n]+)"#).unwrap();
-    let Some(cap) = re.captures(config) else { return false };
+    config_bool(config, "mixins").unwrap_or(false)
+}
+
+/// Value of a boolean entry of the config file: `'key' => true|false` or
+/// `'key' => env('NAME', default)`. `None` when the key is missing.
+pub fn config_bool(config: &str, key: &str) -> Option<bool> {
+    let re = Regex::new(&format!(r#"(?m)^[^/#\n]*['"]{}['"]\s*=>\s*([^\n]+)"#, regex::escape(key))).unwrap();
+    let cap = re.captures(config)?;
     let value = cap[1].trim().to_ascii_lowercase();
     if value.starts_with("true") {
-        return true;
+        return Some(true);
     }
     if value.starts_with("env(") {
         // env('NAME', default) -> look at the default
         let args = value.split(')').next().unwrap_or("");
-        return args.contains("true");
+        return Some(args.contains("true"));
     }
-    false
+    Some(false)
+}
+
+/// routes/telegram.php of the Laravel project.
+pub fn is_routes_file(root: Option<&Path>, path: &Path) -> bool {
+    match root {
+        Some(r) => path == r.join("routes").join("telegram.php"),
+        None => path.ends_with("routes/telegram.php"),
+    }
 }
 
 pub fn is_config_file(root: Option<&Path>, path: &Path) -> bool {
@@ -320,6 +343,8 @@ mod tests {
         assert!(!mixins_enabled("return [\n 'mixins' => false,\n];"));
         assert!(!mixins_enabled("return [\n // 'mixins' => true,\n 'x' => 1];"));
         assert!(mixins_enabled("return [\n 'mixins' => env('NUTGRAM_MIXINS', true),\n];"));
+        assert_eq!(config_bool("return [\n 'routes' => false,\n];", "routes"), Some(false));
+        assert_eq!(config_bool("return [\n 'mixins' => true,\n];", "routes"), None);
     }
 
     #[test]

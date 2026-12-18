@@ -180,6 +180,7 @@ fn fixture(laravel_installed: bool, mixins: bool, with_laravel_vendor: bool) -> 
     let laravel = LaravelInfo {
         installed: laravel_installed,
         mixins,
+        routes: laravel_installed,
         config_keys: builtin_config_keys(),
     };
     Fixture { ws, laravel, root }

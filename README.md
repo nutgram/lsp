@@ -29,6 +29,7 @@ Macros, steps and keys also support **hover** and **go to definition**.
 | --- | --- |
 | Nutgram options | keys of the `config` entry of `config/nutgram.php` (read from the installed `Configuration::fromArray`, with docs) |
 | Laravel mixins | `Nutgram::downloadFileToDisk()` and `File::saveToDisk()` when `'mixins' => true` |
+| Handlers outside the routes file | with `'routes' => true` (the default) an error is reported for handlers registered outside `routes/telegram.php` (`vendor/` and `tests/` are skipped) |
 | Facade | `Telegram::` suggests every public method of `Nutgram` (read from the source, not from the facade phpdoc) and its return type is followed: `Telegram::onCommand(...)->` |
 
 ## How it works
