@@ -5,7 +5,7 @@ A [Language Server](https://microsoft.github.io/language-server-protocol/) for t
 
 It runs **next to** your regular PHP language support (PhpStorm, Intelephense, PHP Tools, phpactor...)
 and only adds what a generic PHP tool cannot know about Nutgram. It works with every editor that
-speaks LSP; ready made clients are provided for **VS Code** and **JetBrains IDEs**.
+speaks LSP, PhpStorm and VS Code included: no plugin or extension of its own is needed.
 
 ## Features
 
@@ -44,6 +44,12 @@ Macros, steps and keys also support **hover** and **go to definition**.
 * Types are inferred from parameter types, `new`, method return types (`@return` too), typed
   properties, `/** @var */` annotations and the facade. An untyped `$bot` is assumed to be `Nutgram`.
 
+## Install
+
+Download the binary for your platform from the [releases](https://github.com/nutgram/lsp/releases)
+page (or build it, see below) and make it executable. The binary speaks LSP over stdio
+(`--stdio` is accepted and ignored), so editors only need its path.
+
 ## Build
 
 Requirements: a recent stable Rust toolchain (the mago crates follow the latest stable releases).
@@ -51,40 +57,29 @@ Requirements: a recent stable Rust toolchain (the mago crates follow the latest 
 ```bash
 cargo build --release          # target/release/nutgram-lsp
 cargo test                     # unit and feature tests
-./scripts/build.sh             # release build copied to dist/<os>-<arch>/ and to the VS Code client
-./scripts/build.sh --clients   # also packages the VS Code extension and the JetBrains plugin
+./scripts/build.sh             # release build copied to dist/<os>-<arch>/
 ```
-
-The binary speaks LSP over stdio: `nutgram-lsp` (`--stdio` is accepted and ignored).
 
 ## Editors
 
+### PhpStorm (and the other JetBrains IDEs)
+
+*Settings → Languages & Frameworks → Language Servers → +*:
+
+* **Command**: `/path/to/nutgram-lsp`
+* **File types**: PHP (`*.php`)
+
 ### VS Code
 
-```bash
-cd clients/vscode
-npm install && npm run compile && npm run package   # nutgram-lsp-0.2.1.vsix
-code --install-extension nutgram-lsp-0.2.1.vsix
+Install the [Generic LSP Client (v2)](https://marketplace.visualstudio.com/items?itemName=zsol.vscode-glspc)
+extension and configure it from its settings (or in `settings.json`):
+
+```json
+{
+  "glspc.server.command": "/path/to/nutgram-lsp",
+  "glspc.server.languageId": ["php"]
+}
 ```
-
-The extension uses `nutgramLsp.serverPath`, then the binary bundled in `server/<os>-<arch>/`,
-then `nutgram-lsp` from `PATH`.
-
-### JetBrains (PhpStorm, IntelliJ IDEA Ultimate...)
-
-`clients/jetbrains` is a plugin based on the native LSP API of the IntelliJ Platform (2025.2+).
-
-```bash
-cd clients/jetbrains
-./gradlew buildPlugin -PlocalIde=/opt/PhpStorm   # build/distributions/nutgram-lsp-jetbrains-0.2.1.zip
-```
-
-Install it with *Settings → Plugins → ⚙ → Install Plugin from Disk*. The server path can be set in
-*Settings → Tools → Nutgram LSP* (defaults: bundled binary, `NUTGRAM_LSP_PATH`, `PATH`).
-
-Without building the plugin you can also use [LSP4IJ](https://plugins.jetbrains.com/plugin/23257-lsp4ij):
-*Settings → Languages & Frameworks → Language Servers → +*, command `/path/to/nutgram-lsp`,
-mapping *File name patterns* `*.php`.
 
 ### Neovim
 
@@ -142,7 +137,4 @@ src/
   nutgram.rs       framework knowledge (class names, handler names)
   php.rs           mago parser helpers and name resolution
   lexer.rs, line_index.rs
-clients/
-  vscode/          VS Code extension
-  jetbrains/       IntelliJ Platform plugin
 ```
