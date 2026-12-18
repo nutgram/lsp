@@ -216,8 +216,8 @@ mod tests {
     }
 
     fn run_at(src: &str, rel: Option<&str>, routes: bool) -> Vec<Diagnostic> {
-        let root = std::path::PathBuf::from("/project");
-        let path = rel.map(|r| root.join(r));
+        let root = crate::tests::fixture_root();
+        let path = rel.map(|r| crate::tests::fixture_path(&root, r));
         let arena = LocalArena::new();
         let parsed = php::parse(&arena, src);
         let ws = Workspace::default();

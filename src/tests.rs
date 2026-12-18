@@ -147,6 +147,20 @@ class ColorMenu extends InlineMenu {
 }
 "#;
 
+/// Absolute path of the (virtual) project used by the tests.
+pub fn fixture_root() -> PathBuf {
+    if cfg!(windows) {
+        PathBuf::from(r"C:\project")
+    } else {
+        PathBuf::from("/project")
+    }
+}
+
+/// `root` + a `/` separated relative path, with native separators.
+pub fn fixture_path(root: &Path, rel: &str) -> PathBuf {
+    rel.split('/').fold(root.to_path_buf(), |p, part| p.join(part))
+}
+
 struct Fixture {
     ws: Workspace,
     laravel: LaravelInfo,
@@ -154,10 +168,10 @@ struct Fixture {
 }
 
 fn fixture(laravel_installed: bool, mixins: bool, with_laravel_vendor: bool) -> Fixture {
-    let root = PathBuf::from("/project");
+    let root = crate::tests::fixture_root();
     let mut ws = Workspace::default();
     let mut add = |rel: &str, src: &str| {
-        let path = root.join(rel);
+        let path = fixture_path(&root, rel);
         let uri = Uri::from_file_path(&path).unwrap();
         ws.update(index_file(&uri, src, crate::server::origin_for(&path)));
     };
@@ -191,7 +205,7 @@ impl Fixture {
     fn complete_at(&mut self, rel: &str, src: &str) -> Vec<CompletionItem> {
         let offset = src.find('|').expect("cursor");
         let text = src.replacen('|', "", 1);
-        let path = self.root.join(rel);
+        let path = fixture_path(&self.root, rel);
         let uri = Uri::from_file_path(&path).unwrap();
         self.ws.update(index_file(&uri, &text, Origin::Project));
         let arena = LocalArena::new();
