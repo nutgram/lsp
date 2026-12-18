@@ -1,0 +1,53 @@
+name: Build
+
+on:
+  push:
+    tags:
+      - '*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux-x64
+            binary: nutgram-lsp
+          - os: ubuntu-24.04-arm
+            target: linux-arm64
+            binary: nutgram-lsp
+          - os: macos-15-intel
+            target: darwin-x64
+            binary: nutgram-lsp
+          - os: macos-15
+            target: darwin-arm64
+            binary: nutgram-lsp
+          - os: windows-latest
+            target: win32-x64
+            binary: nutgram-lsp.exe
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Build
+        run: cargo build --release --locked
+
+      - name: Upload binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: nutgram-lsp-${{ github.ref_name }}-${{ matrix.target }}
+          path: target/release/${{ matrix.binary }}
+          if-no-files-found: error
