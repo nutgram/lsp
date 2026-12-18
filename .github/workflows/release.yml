@@ -2,7 +2,7 @@ name: Build
 
 on:
   # Manual run from the Actions tab: builds every platform and publishes a
-  # GitHub release tagged with the version of Cargo.toml (e.g. v0.2.0).
+  # GitHub release tagged with the version of Cargo.toml (e.g. 0.2.0).
   workflow_dispatch:
   # Pushing a tag only builds the binaries (workflow artifacts, no release).
   push:
@@ -31,14 +31,14 @@ jobs:
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$version" >> "$GITHUB_OUTPUT"
           echo "Version: $version"
 
       - name: Check that the release does not exist yet
         if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: v${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.version }}
         run: |
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             echo "::error::Release $TAG already exists: bump the version in Cargo.toml first."
